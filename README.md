@@ -64,14 +64,16 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 安装脚本会：
 
 1. 生成一张**只对 localhost 有效**的本机证书，加入"当前用户"的受信任根证书。签发用的私钥用完立即删除，这张根证书之后无法再签发任何证书。
-2. 在 `HKCU\Software\Microsoft\Office\16.0\WEF\Developer` 登记插件清单。
+2. 把只含 `manifest.xml` 的 `catalog` 文件夹设为本机共享 `\\电脑名\ReviewAddinCatalog`（仅当前用户可读；这一步需要管理员权限，会弹一次 UAC），并登记为 Word 的"受信任的加载项目录"。
 3. 在"启动"文件夹放一个快捷方式，开机后在后台运行本地服务（`server.js`，只监听 `127.0.0.1:3417`，无第三方依赖）。
 
-然后**完全退出 Word 再打开**，第一次需要这样启动插件：
+然后**完全退出 Word 再打开**，添加一次插件：
 
-> 「开始」选项卡最右边的 **加载项** → **开发人员加载项** → **遗忘曲线复习**
+> 「开始」选项卡最右边的 **加载项** → 面板底部 **更多加载项** → 上方 **共享文件夹** → 选 **遗忘曲线复习** → **添加**
+>
+> （老版本 Word 也可以从「插入 → 我的加载项 → 共享文件夹」进入）
 
-启动过一次后，「开始」选项卡上会出现 **复习 → 今日复习** 按钮，以后点它即可。
+添加之后，「开始」选项卡上会一直有 **复习 → 今日复习** 按钮，重启 Word 也在。
 想打开某个文档时自动显示侧边栏，可在 ⚙ 设置里勾选"打开此文档时自动显示侧边栏"，再保存一次文档。
 
 ## 💾 数据
@@ -89,12 +91,14 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | `server.js` | 本地 HTTPS 服务，提供页面和进度读写接口 |
 | `web/` | 侧边栏页面（原生 HTML/CSS/JS，无需构建） |
 | `install.ps1` / `uninstall.ps1` | 安装 / 卸载 |
-| `certs/`、`data/` | 安装后生成：本机证书、复习进度（已加入 .gitignore） |
+| `certs/`、`data/`、`catalog/` | 安装后生成：本机证书、复习进度、共享给 Word 的清单副本（已加入 .gitignore） |
 
 ## ❓ 常见问题
 
 - **侧边栏显示无法连接**：后台服务没在运行，双击 `start-server.vbs` 启动。
-- **"加载项"面板里没有"开发人员加载项"**：Word 只在启动时读取插件登记，确认 Word 进程已完全退出（任务管理器里没有 WINWORD.EXE）后再打开；面板内容需要几秒加载，可以稍等再点一次。
+- **"Office 加载项"对话框里没有"共享文件夹"分页**：Word 只在启动时读取目录登记，确认 Word 进程已完全退出（任务管理器里没有 WINWORD.EXE）后再打开。
+- **打开文档后 Word 提示保存**：打开过插件侧边栏的文档里，Word 会自动记一笔"用过这个插件"（`word/webextensions/`，约 1 KB），所以会提示保存。保存与否都不影响文档内容。
+- **为什么不用注册表的"开发人员加载项"**：试过，在 Word 2019 上它时有时无（双击文档打开时常常不出现），共享文件夹目录是微软为 Windows 版 Word 准备的正式旁加载方式，更稳定。
 - **换端口**：设置环境变量 `REVIEW_ADDIN_PORT`，同时把 `manifest.xml` 里的 `3417` 一并改掉。
 - **排查请求**：用 `$env:REVIEW_ADDIN_LOG=1; node server.js` 在前台运行服务，会打印每个请求。
 - **在浏览器里预览界面**：直接打开 `https://localhost:3417/taskpane.html` 进入演示模式（使用示例数据）。
@@ -105,7 +109,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
 ```
 
-会停止服务、取消开机自启、取消 Word 登记、移除本机证书。`data/` 里的复习进度会保留。
+会停止服务、取消开机自启、取消 Word 登记、删除本机共享（会弹 UAC）、移除本机证书。`data/` 里的复习进度会保留。
 
 ## 📄 License
 

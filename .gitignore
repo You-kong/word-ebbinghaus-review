@@ -4,7 +4,8 @@
 # 个人复习进度与备份
 /data/
 
-# install.ps1 生成的、含本机路径的启动脚本
+# install.ps1 生成的文件
 /start-server.vbs
 
 *.log
+/catalog/

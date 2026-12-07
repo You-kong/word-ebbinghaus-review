@@ -11,11 +11,22 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
 $lnkPath = Join-Path ([Environment]::GetFolderPath('Startup')) '遗忘曲线复习服务.lnk'
 if (Test-Path $lnkPath) { Remove-Item $lnkPath; Write-Host '已取消开机自启' }
 
-# 从 Word 取消登记
+# 从 Word 取消登记（受信任目录 + 旧版的开发人员加载项）
+$catalogKey = 'HKCU:\Software\Microsoft\Office\16.0\WEF\TrustedCatalogs\{9f1c2b7e-4d3a-4c55-9a0e-3b6f2d8e7a41}'
+if (Test-Path $catalogKey) { Remove-Item $catalogKey -Recurse; Write-Host '已从 Word 移除插件目录' }
 $wef = 'HKCU:\Software\Microsoft\Office\16.0\WEF\Developer'
 if (Get-ItemProperty -Path $wef -Name $AddinId -ErrorAction SilentlyContinue) {
     Remove-ItemProperty -Path $wef -Name $AddinId
     Write-Host '已从 Word 取消登记'
+}
+
+# 删除本机共享（需要管理员权限）
+if (Get-SmbShare -Name 'ReviewAddinCatalog' -ErrorAction SilentlyContinue) {
+    Write-Host '删除本机共享 ReviewAddinCatalog（请在 UAC 弹窗里点“是”）...'
+    try {
+        Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', "Remove-SmbShare -Name 'ReviewAddinCatalog' -Force"
+        Write-Host '已删除共享'
+    } catch { Write-Warning '没有获得管理员权限，共享未删除。' }
 }
 
 # 移除受信任根证书

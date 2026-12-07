@@ -64,14 +64,18 @@ Windows will show a security warning asking whether to install the "Review Addin
 The installer:
 
 1. Creates a certificate that is **valid for localhost only** and trusts it in the current user's root store. The signing key is deleted right away, so the root can never issue another certificate.
-2. Registers the manifest under `HKCU\Software\Microsoft\Office\16.0\WEF\Developer`.
+2. Shares a `catalog` folder that holds only `manifest.xml` as `\\COMPUTER\ReviewAddinCatalog`, readable by the current user only. This needs admin rights, so expect one UAC prompt. It then registers the share as a trusted add-in catalog in Word.
 3. Adds a Startup-folder shortcut that runs the local server (`server.js`) in the background. It listens on `127.0.0.1:3417` only and has no dependencies.
 
-Then **quit Word completely and reopen it**. The first time, start the add-in from:
+Then **quit Word completely and reopen it**, and add the add-in once:
 
-> Home tab → **Add-ins** (far right) → **Developer Add-ins** → **遗忘曲线复习**
+> Home tab → **Add-ins** (far right) → **More Add-ins** → **SHARED FOLDER** → **遗忘曲线复习** → **Add**
+>
+> (older Word builds: Insert → My Add-ins → SHARED FOLDER)
 
-After that, a **复习 → 今日复习** button stays on the Home tab.
+After that, a **复习 → 今日复习** button stays on the Home tab across restarts.
+
+Registry "developer" sideloading was tried first, but on Word 2019 it showed up only some of the time, so the installer uses the shared-folder catalog, Microsoft's supported sideloading route for Word on Windows.
 
 ## 💾 Data
 
@@ -85,7 +89,7 @@ After that, a **复习 → 今日复习** button stays on the Home tab.
 powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
 ```
 
-This stops the server, removes the startup shortcut, the Word registration and the certificate. Your progress in `data/` is kept.
+This stops the server, removes the startup shortcut, the Word registration, the share (UAC prompt) and the certificate. Your progress in `data/` is kept.
 
 ## 📄 License
 

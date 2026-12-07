@@ -80,11 +80,49 @@ if (-not $trusted) {
 }
 Write-Host '证书 OK'
 
-# ---------- 2. 登记插件 ----------
-$wef = 'HKCU:\Software\Microsoft\Office\16.0\WEF\Developer'
-New-Item -Force $wef | Out-Null
-New-ItemProperty -Path $wef -Name $AddinId -Value (Join-Path $Root 'manifest.xml') -PropertyType String -Force | Out-Null
-Write-Host '插件已登记到 Word'
+# ---------- 2. 登记插件（共享文件夹目录） ----------
+# Word 桌面版的正规旁加载方式：把只含 manifest.xml 的文件夹共享出来（仅当前用户可读），
+# 再把它加为 Word 的“受信任的加载项目录”。
+$catalogDir = Join-Path $Root 'catalog'
+New-Item -ItemType Directory -Force $catalogDir | Out-Null
+Copy-Item (Join-Path $Root 'manifest.xml') (Join-Path $catalogDir 'manifest.xml') -Force
+
+$shareName = 'ReviewAddinCatalog'
+$me = "$env:USERDOMAIN\$env:USERNAME"
+$share = Get-SmbShare -Name $shareName -ErrorAction SilentlyContinue
+if ($share -and $share.Path -ne $catalogDir) {
+    Write-Host "共享 $shareName 指向旧位置 $($share.Path)，需要更新"
+    $share = $null
+}
+if (-not $share) {
+    Write-Host "创建本机共享 \\$env:COMPUTERNAME\$shareName（需要管理员权限，请在 UAC 弹窗里点“是”）..."
+    $cmd = @"
+`$ErrorActionPreference = 'Stop'
+if (Get-SmbShare -Name '$shareName' -ErrorAction SilentlyContinue) { Remove-SmbShare -Name '$shareName' -Force }
+New-SmbShare -Name '$shareName' -Path '$catalogDir' -ReadAccess '$me' -Description 'Word review add-in catalog' | Out-Null
+"@
+    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
+    try {
+        Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile', '-EncodedCommand', $enc
+    } catch {
+        throw '没有获得管理员权限（UAC 弹窗点了“否”）。重新运行本脚本即可。'
+    }
+    if (-not (Get-SmbShare -Name $shareName -ErrorAction SilentlyContinue)) { throw '共享创建失败。' }
+}
+$catalogUrl = "\\$env:COMPUTERNAME\$shareName"
+
+$tc = 'HKCU:\Software\Microsoft\Office\16.0\WEF\TrustedCatalogs'
+$catalogId = '{9f1c2b7e-4d3a-4c55-9a0e-3b6f2d8e7a41}'
+$key = Join-Path $tc $catalogId
+New-Item -Force $key | Out-Null
+New-ItemProperty -Path $key -Name 'Id' -Value $catalogId -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $key -Name 'Url' -Value $catalogUrl -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $key -Name 'Flags' -Value 1 -PropertyType DWord -Force | Out-Null
+
+# 清掉旧版本用的“开发人员加载项”登记，避免同一个插件出现两次
+$dev = 'HKCU:\Software\Microsoft\Office\16.0\WEF\Developer'
+if (Get-ItemProperty -Path $dev -Name $AddinId -ErrorAction SilentlyContinue) { Remove-ItemProperty -Path $dev -Name $AddinId }
+Write-Host "插件目录已登记到 Word：$catalogUrl"
 
 # ---------- 3. 开机自启 + 立即启动 ----------
 $vbs = Join-Path $Root 'start-server.vbs'
@@ -115,4 +153,6 @@ try {
 }
 
 Write-Host ''
-Write-Host '安装完成。重启 Word 后，在“开始”选项卡最右边点“今日复习”打开侧边栏。'
+Write-Host '安装完成。完全退出 Word 再打开，然后：'
+Write-Host '  「插入」→「我的加载项」→ 上方的「共享文件夹」→ 选「遗忘曲线复习」→「添加」'
+Write-Host '添加一次后，「开始」选项卡最右边会一直有「复习 → 今日复习」按钮。'
