@@ -1,0 +1,10 @@
+# 本机证书（含私钥），由 install.ps1 生成
+/certs/
+
+# 个人复习进度与备份
+/data/
+
+# install.ps1 生成的、含本机路径的启动脚本
+/start-server.vbs
+
+*.log

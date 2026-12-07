@@ -1,0 +1,92 @@
+# 📚 Ebbinghaus Review · Word Add-in
+
+[简体中文](README.md) | **English**
+
+A Word task-pane add-in that works out, from the Ebbinghaus forgetting curve, which days of your notes to review today. Click an entry to jump to it in the document, and tick it off when you're done.
+
+It fits the habit of adding a little to the same Word document every day. Once the document gets long you can't reread it all each night, so the add-in picks the days that are due today.
+
+> Windows · Word desktop · Runs entirely on your machine; your notes never leave it
+
+## 📸 Screenshots
+
+<p>
+  <img src="docs/screenshot-light.png" width="340" alt="Light theme">
+  <img src="docs/screenshot-dark.png" width="340" alt="Dark theme">
+</p>
+
+(Demo data. The UI is in Chinese and follows Word's light/dark theme.)
+
+## ✨ Features
+
+- **Week strip**: today and the next 6 days, each with the number of reviews due. Click a day to preview it.
+- **Click to jump**: selects that day's date line in the document.
+- **Tick / undo**: mark an entry reviewed, and click again the same day to undo.
+- **Overdue catch-up**: missed reviews stay under "Overdue". Once you catch up, the remaining intervals count from that day.
+- **First run**: entries that existed before you installed can be counted as already reviewed, so they don't all pile up as overdue.
+- **Auto refresh**: new dates in the document are picked up when you return to the pane.
+- **Settings**: review intervals, and the hour the day rolls over (default 4 AM, so late-night reviews count for the previous day).
+
+## 📝 Document format
+
+Put the date **on its own line** before each day's notes:
+
+```
+2026/12/7
+Something I learned today…
+(images and tables are fine)
+2026/12/8
+…
+```
+
+Accepted forms: `2026/12/7`, `2026-12-07`, `2026.12.7`, `2026年12月7日`, optionally followed by a weekday.
+Everything from one date line to the next is one entry.
+
+## 🧠 Schedule
+
+Each entry is reviewed on days **1, 2, 4, 7, 15, 30, 60 and 120** after it was written. After all 8 rounds it counts as mastered and stops appearing.
+
+- On time: follows the fixed curve above exactly.
+- Late: the catch-up counts as one round, and the remaining intervals start from the catch-up day, so procrastinating never skips rounds.
+
+## 🚀 Install
+
+Requires Windows 10/11, Word 2016+ desktop (or Microsoft 365), [Node.js](https://nodejs.org/) and [Git for Windows](https://git-scm.com/) (for its openssl).
+
+```powershell
+git clone https://github.com/You-kong/word-ebbinghaus-review.git
+cd word-ebbinghaus-review
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+Windows will show a security warning asking whether to install the "Review Addin Local CA" certificate. Click **Yes**.
+
+The installer:
+
+1. Creates a certificate that is **valid for localhost only** and trusts it in the current user's root store. The signing key is deleted right away, so the root can never issue another certificate.
+2. Registers the manifest under `HKCU\Software\Microsoft\Office\16.0\WEF\Developer`.
+3. Adds a Startup-folder shortcut that runs the local server (`server.js`) in the background. It listens on `127.0.0.1:3417` only and has no dependencies.
+
+Then **quit Word completely and reopen it**. The first time, start the add-in from:
+
+> Home tab → **Add-ins** (far right) → **Developer Add-ins** → **遗忘曲线复习**
+
+After that, a **复习 → 今日复习** button stays on the Home tab.
+
+## 💾 Data
+
+- Progress is stored in `data/state.json`, keyed by **document file name**.
+- A daily backup (`data/state.YYYY-MM-DD.bak.json`) is kept, up to 30 copies.
+- The add-in only reads your document. The one exception: turning on "auto-show the pane" stores a setting in it.
+
+## 🗑 Uninstall
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
+```
+
+This stops the server, removes the startup shortcut, the Word registration and the certificate. Your progress in `data/` is kept.
+
+## 📄 License
+
+[MIT](LICENSE)

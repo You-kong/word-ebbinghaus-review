@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>遗忘曲线复习</title>
+  <link rel="stylesheet" href="taskpane.css">
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="title">
+      <span class="h" id="viewTitle">今日复习</span>
+      <span class="sub" id="viewSub"></span>
+    </div>
+    <div class="actions">
+      <button class="icon-btn" id="btnRefresh" title="重新读取文档">
+        <svg viewBox="0 0 16 16" width="15" height="15"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="icon-btn" id="btnSettings" title="设置">
+        <svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.8v1.6M8 12.6v1.6M14.2 8h-1.6M3.4 8H1.8M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1M12.4 12.4l-1.1-1.1M4.7 4.7 3.6 3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="settings" id="settings" hidden>
+    <div class="set-row">
+      <label for="setIntervals">复习间隔（天，记录后第几天）</label>
+      <input id="setIntervals" type="text" spellcheck="false">
+    </div>
+    <div class="set-row">
+      <label for="setDayStart">每天从几点开始算</label>
+      <select id="setDayStart">
+        <option value="0">0:00</option><option value="2">2:00</option>
+        <option value="4">4:00（熬夜复习也算前一天）</option><option value="6">6:00</option>
+      </select>
+    </div>
+    <div class="set-row check-row" id="autoShowRow">
+      <input id="setAutoShow" type="checkbox">
+      <label for="setAutoShow">打开此文档时自动显示侧边栏<small>（需保存一次文档）</small></label>
+    </div>
+    <div class="set-actions">
+      <button class="text-btn" id="btnSettingsCancel">取消</button>
+      <button class="primary-btn" id="btnSettingsSave">保存</button>
+    </div>
+    <p class="hint">日期行格式：单独一行写日期，如 <code>2026/12/7</code>、<code>2026-12-07</code> 或 <code>2026年12月7日</code>，下面直到下一个日期行的内容都算这一天的知识。</p>
+  </section>
+
+  <nav class="week" id="week" aria-label="未来 7 天"></nav>
+
+  <div class="progress" id="progress" hidden>
+    <div class="bar"><span id="progressFill"></span></div>
+    <span class="ptext" id="progressText"></span>
+  </div>
+
+  <main id="list" class="list"></main>
+
+
+  <footer class="foot" id="foot"></footer>
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="taskpane.js"></script>
+</body>
+</html>
