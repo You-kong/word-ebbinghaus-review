@@ -20,6 +20,7 @@ const app = {
   selDay: null,          // 当前选中的日（天数编号）
   scanning: false,
   lastScan: 0,
+  online: null,         // 本地服务是否可用
   sig: '',
 };
 
@@ -351,37 +352,105 @@ async function jumpTo(e) {
   }
 }
 
-/* ---------- 存储（本地服务 data/state.json） ---------- */
+/* ---------- 存储 ----------
+ * 本地优先：每次改动先写进侧边栏自己的 localStorage（不依赖服务），
+ * 再同步到本地服务的 data/state.json（持久保存 + 每日备份）。
+ * 服务没运行时进度不会丢，顶部会一直提示；服务恢复后自动同步。
+ */
+const localKey = () => `review-state:${app.docKey}`;
+
+function readLocal() {
+  try { return JSON.parse(localStorage.getItem(app.mode === 'demo' ? 'review-demo' : localKey()) || 'null'); } catch { return null; }
+}
+function writeLocal() {
+  try {
+    localStorage.setItem(app.mode === 'demo' ? 'review-demo' : localKey(), JSON.stringify(app.data));
+    return true;
+  } catch { return false; }
+}
+
+async function fetchServer() {
+  const r = await fetch(`/api/state?doc=${encodeURIComponent(app.docKey)}`, { headers: { 'X-Review-Addin': '1' }, cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+async function pushServer() {
+  const r = await fetch(`/api/state?doc=${encodeURIComponent(app.docKey)}`, {
+    method: 'PUT',
+    headers: { 'X-Review-Addin': '1', 'Content-Type': 'application/json' },
+    body: JSON.stringify(app.data),
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+}
+
+function setOnline(on) {
+  if (app.online === on) return;
+  app.online = on;
+  renderOffline();
+  if (!on) startRetry();
+}
+
 async function loadData() {
-  let d = null;
+  const local = readLocal();
+  let server = null;
   if (app.mode === 'demo') {
-    try { d = JSON.parse(localStorage.getItem('review-demo') || 'null'); } catch { d = null; }
+    app.online = true;
   } else {
-    const r = await fetch(`/api/state?doc=${encodeURIComponent(app.docKey)}`, { headers: { 'X-Review-Addin': '1' } });
-    if (!r.ok) throw new Error('读取进度失败 ' + r.status);
-    d = await r.json();
+    try { server = await fetchServer(); app.online = true; } catch { app.online = false; }
   }
+  // 取较新的一份（updatedAt 越大越新；旧数据没有 updatedAt 视为 0）
+  const ts = (d) => (d && d.updatedAt) || 0;
+  let d = server;
+  if (local && (!server || ts(local) > ts(server))) d = local;
   app.data = d && typeof d === 'object' ? d : {};
   app.data.entries = app.data.entries || {};
   app.data.settings = app.data.settings || {};
+  writeLocal();
+  // 本地比服务器新（上次服务没运行时改过）→ 补同步
+  if (app.mode === 'word' && app.online && d === local && ts(local) > ts(server)) {
+    try { await pushServer(); } catch { app.online = false; }
+  }
+  renderOffline();
+  if (!app.online) startRetry();
 }
 
 let saveTimer = null;
 function save() {
+  app.data.updatedAt = Date.now();
+  const okLocal = writeLocal();
+  if (app.mode === 'demo') return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
-    if (app.mode === 'demo') { localStorage.setItem('review-demo', JSON.stringify(app.data)); return; }
     try {
-      const r = await fetch(`/api/state?doc=${encodeURIComponent(app.docKey)}`, {
-        method: 'PUT',
-        headers: { 'X-Review-Addin': '1', 'Content-Type': 'application/json' },
-        body: JSON.stringify(app.data),
-      });
-      if (!r.ok) throw new Error(r.status);
-    } catch (e) {
-      toast('进度保存失败，请确认复习服务在运行');
+      await pushServer();
+      setOnline(true);
+    } catch {
+      setOnline(false);
+      if (!okLocal) toast('进度保存失败：复习服务没有运行，本地缓存也写不进去');
     }
   }, 250);
+}
+
+// 服务离线时每 20 秒探测一次，恢复后把本地进度同步回去
+let retryTimer = null;
+function startRetry() {
+  if (retryTimer || app.mode === 'demo') return;
+  retryTimer = setInterval(async () => {
+    try {
+      const r = await fetch('/api/ping', { cache: 'no-store' });
+      if (!r.ok) throw new Error();
+      await pushServer();
+      clearInterval(retryTimer);
+      retryTimer = null;
+      setOnline(true);
+      toast('复习服务已恢复，进度已同步');
+    } catch { /* 继续等 */ }
+  }, 20e3);
+}
+
+function renderOffline() {
+  const el = $('offline');
+  if (el) el.hidden = app.mode === 'demo' || app.online !== false;
 }
 
 function docKeyFromUrl(url) {

@@ -223,3 +223,17 @@ body.dark .primary-btn { color: #1b1b1b; }
 .init-t { font-weight: 600; font-size: 12.5px; }
 .init-d { color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
 .init-a { display: flex; gap: 6px; align-items: center; }
+
+/* 服务离线提示 */
+.offline {
+  margin: 0 10px 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--warn-weak);
+  color: var(--warn);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.offline[hidden] { display: none; }
+.offline b { display: block; font-size: 12.5px; }
+.offline code { font-family: Consolas, monospace; }
