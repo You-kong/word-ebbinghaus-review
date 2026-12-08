@@ -74,6 +74,7 @@ Then **quit Word completely and reopen it**, and add the add-in once:
 > (older Word builds: Insert → My Add-ins → SHARED FOLDER)
 
 After that, a **复习 → 今日复习** button stays on the Home tab across restarts.
+To open the pane automatically with a document, tick "打开此文档时自动显示侧边栏" in ⚙ settings and save the document once.
 
 Registry "developer" sideloading was tried first, but on Word 2019 it showed up only some of the time, so the installer uses the shared-folder catalog, Microsoft's supported sideloading route for Word on Windows.
 
@@ -82,6 +83,18 @@ Registry "developer" sideloading was tried first, but on Word 2019 it showed up 
 - Progress is stored in `data/state.json`, keyed by **document file name**.
 - A daily backup (`data/state.YYYY-MM-DD.bak.json`) is kept, up to 30 copies.
 - The add-in only reads your document. The one exception: turning on "auto-show the pane" stores a setting in it.
+
+## ❓ FAQ
+
+- **Auto-show is ticked but the pane doesn't open.** The document records where the add-in was registered (`\\COMPUTER\ReviewAddinCatalog`). That record goes stale if:
+  - the add-in was installed another way first (e.g. registry sideloading) and later via `install.ps1`;
+  - the computer was renamed;
+  - the document is opened on another computer, which needs the add-in installed too.
+
+  To fix it, close the document in Word and run
+  `powershell -ExecutionPolicy Bypass -File .\fix-autoshow.ps1 "path\to\doc.docx"`.
+  Then open the document → 今日复习 → ⚙ → tick the option again → save the settings → save the document.
+  The script first writes a backup next to the document. It removes only this add-in's record (`word/webextensions/`) and leaves text, images and formatting untouched. If the document holds records for other add-ins, it changes nothing.
 
 ## 🗑 Uninstall
 

@@ -91,6 +91,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | `server.js` | 本地 HTTPS 服务，提供页面和进度读写接口 |
 | `web/` | 侧边栏页面（原生 HTML/CSS/JS，无需构建） |
 | `install.ps1` / `uninstall.ps1` | 安装 / 卸载 |
+| `fix-autoshow.ps1` | 修复"自动显示侧边栏"不生效（见常见问题） |
 | `certs/`、`data/`、`catalog/` | 安装后生成：本机证书、复习进度、共享给 Word 的清单副本（已加入 .gitignore） |
 
 ## ❓ 常见问题
@@ -98,6 +99,15 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 - **侧边栏显示无法连接**：后台服务没在运行，双击 `start-server.vbs` 启动。
 - **"Office 加载项"对话框里没有"共享文件夹"分页**：Word 只在启动时读取目录登记，确认 Word 进程已完全退出（任务管理器里没有 WINWORD.EXE）后再打开。
 - **打开文档后 Word 提示保存**：打开过插件侧边栏的文档里，Word 会自动记一笔"用过这个插件"（`word/webextensions/`，约 1 KB），所以会提示保存。保存与否都不影响文档内容。
+- **勾选了"自动显示侧边栏"，打开文档还是不出来**：文档里记着插件的登记位置（`\\电脑名\ReviewAddinCatalog`）。下面几种情况这条记录会对不上，勾选就失效：
+  - 之前用别的方式（比如注册表）装过插件，后来改用 `install.ps1`；
+  - 电脑改过名；
+  - 文档拿到别的电脑上打开（那台电脑也要装插件）。
+
+  修复：在 Word 里关闭这个文档，运行
+  `powershell -ExecutionPolicy Bypass -File .\fix-autoshow.ps1 "文档路径.docx"`，
+  再打开文档 → 今日复习 → ⚙ 重新勾选 → 保存 → 保存文档。
+  脚本会先在文档旁边留一份备份，只删除文档里本插件的那条记录（`word/webextensions/`），正文、图片、格式都不动；文档里有其他插件的记录时不会做任何修改。
 - **为什么不用注册表的"开发人员加载项"**：试过，在 Word 2019 上它时有时无（双击文档打开时常常不出现），共享文件夹目录是微软为 Windows 版 Word 准备的正式旁加载方式，更稳定。
 - **换端口**：设置环境变量 `REVIEW_ADDIN_PORT`，同时把 `manifest.xml` 里的 `3417` 一并改掉。
 - **排查请求**：用 `$env:REVIEW_ADDIN_LOG=1; node server.js` 在前台运行服务，会打印每个请求。
