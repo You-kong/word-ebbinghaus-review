@@ -121,8 +121,10 @@ function peekRec(key) {
 }
 
 // 条目在第 T 天的状态。
+// 当天记下的内容当晚先复习一遍（hist 里记作阶段 NEW），之后按曲线走。
 // 按时复习：完全按固定曲线（记录后第 iv[k] 天）。
 // 迟了：补完这一轮后，后面的间隔从补的那天起算（不会因为拖延而直接跳过几轮）。
+const NEW = -1;
 function statusOf(e, T) {
   const iv = settings().intervals;
   const n = iv.length;
@@ -130,14 +132,17 @@ function statusOf(e, T) {
   const stage = Math.min(r.stage || 0, n);
   const mastered = stage >= n;
   const due = mastered ? null : (r.due != null ? r.due : e.day + iv[stage]);
-  const pending = !mastered && due <= T;
+  const isNew = !mastered && stage === 0 && r.due == null && e.day === T &&
+    !r.hist.some((h) => h[1] === NEW);
+  const pending = isNew || (!mastered && due <= T);
   const last = r.hist[r.hist.length - 1];
   // 往后一个月内的复习日（假设之后都按时；待复习的当作今天完成）
   const upcoming = [];
   if (!mastered) {
-    let d = pending ? T : due;
+    const fromToday = pending && !isNew;
+    let d = fromToday ? T : due;
     let s = stage;
-    if (!pending) upcoming.push([d, s]);
+    if (!fromToday) upcoming.push([d, s]);
     while (s + 1 < n) {
       d += iv[s + 1] - iv[s];
       s++;
@@ -146,9 +151,9 @@ function statusOf(e, T) {
     }
   }
   return {
-    stage, mastered, due, pending, upcoming,
-    isToday: pending && due === T,
-    lateDays: pending ? T - due : 0,
+    stage, mastered, due, pending, upcoming, isNew,
+    isToday: pending && (isNew || due === T),
+    lateDays: pending && !isNew ? T - due : 0,
     doneToday: !!last && last[0] === T,
   };
 }
@@ -159,6 +164,7 @@ function check(e) {
   if (!s.pending) return;
   const iv = settings().intervals;
   const r = rec(e.key);
+  if (s.isNew) { r.hist.push([T, NEW, null]); return; } // 当晚这一遍不改变曲线
   r.hist.push([T, s.stage, r.due != null ? r.due : null]);
   if (r.hist.length > 40) r.hist.splice(0, r.hist.length - 40);
   r.stage = s.stage + 1;
@@ -170,6 +176,7 @@ function uncheck(e) {
   const r = rec(e.key);
   const last = r.hist[r.hist.length - 1];
   if (!last || last[0] !== T) return;
+  if (last[1] === NEW) { r.hist.pop(); return; }
   r.stage = last[1];
   r.due = last[2];
   r.hist.pop();
@@ -307,9 +314,12 @@ function itemHTML(e, s, kind, D) {
   else if (kind === 'done') {
     const r = peekRec(e.key);
     k = r.hist[r.hist.length - 1][1];
-  } else k = s.stage;
-  k = Math.max(0, Math.min(k, iv.length - 1));
-  const tag = `第${iv[k]}天 · ${k + 1}/${iv.length}`;
+  } else k = s.isNew ? NEW : s.stage;
+  let tag = '今天新记';
+  if (k !== NEW) {
+    k = Math.max(0, Math.min(k, iv.length - 1));
+    tag = `第${iv[k]}天 · ${k + 1}/${iv.length}`;
+  }
   const late = kind === 'late' ? `<span class="late-tag">逾期${s.lateDays}天</span>` : '';
   const snip = e.lines.length
     ? `<div class="snip">${esc(e.lines[0])}</div>`
@@ -505,7 +515,7 @@ function bind() {
     $('setIntervals').value = s.intervals.join(', ');
     $('setDayStart').value = String(s.dayStartHour);
     $('autoShowRow').hidden = app.mode !== 'word';
-    if (app.mode === 'word') $('setAutoShow').checked = !!Office.context.document.settings.get('Office.AutoShowTaskpaneWithDocument');
+    if (app.mode === 'word') $('setAutoShow').checked = !!Office.context.document.settings.get(AUTO_SHOW);
     panel.hidden = false;
     $('setIntervals').focus();
   });
@@ -531,14 +541,28 @@ function saveSettings() {
   if (app.mode === 'word') {
     const want = $('setAutoShow').checked;
     const ds = Office.context.document.settings;
-    if (!!ds.get('Office.AutoShowTaskpaneWithDocument') !== want) {
-      if (want) ds.set('Office.AutoShowTaskpaneWithDocument', true);
-      else ds.remove('Office.AutoShowTaskpaneWithDocument');
+    if (!!ds.get(AUTO_SHOW) !== want) {
+      if (want) { ds.set(AUTO_SHOW, true); ds.remove(AUTO_SHOW_OFF); }
+      else { ds.remove(AUTO_SHOW); ds.set(AUTO_SHOW_OFF, true); }
       ds.saveAsync(() => toast(want ? '已开启，保存一次文档后生效' : '已关闭，保存一次文档后生效'));
     }
   }
   $('settings').hidden = true;
   render();
+}
+
+// 在一个记了日期的文档里打开过插件，以后打开它就自动显示侧边栏。
+// 用户在设置里关掉过的（AUTO_SHOW_OFF）不再自动打开。
+const AUTO_SHOW = 'Office.AutoShowTaskpaneWithDocument';
+const AUTO_SHOW_OFF = 'reviewAddin.autoShowOff';
+function ensureAutoShow() {
+  if (app.mode !== 'word' || !app.entries.length) return;
+  try {
+    const ds = Office.context.document.settings;
+    if (ds.get(AUTO_SHOW) || ds.get(AUTO_SHOW_OFF)) return;
+    ds.set(AUTO_SHOW, true);
+    ds.saveAsync(() => toast('以后打开这个文档会自动显示侧边栏（保存一次文档后生效，可在设置里关闭）'));
+  } catch { /* 文档只读等情况 */ }
 }
 
 let toastTimer = null;
@@ -576,7 +600,7 @@ function demoParagraphs() {
   add(4, '咖啡因半衰期约 5 小时');
   add(2, '水的比热容 4.2 kJ/(kg·℃)', '所以沿海地区昼夜温差小');
   add(1, '“温故而知新”出自《论语·为政》');
-  add(0, '今天新记的内容，明天开始复习');
+  add(0, '今天新记的内容，今晚先复习一遍');
   return lines;
 }
 
@@ -598,6 +622,7 @@ async function start(mode) {
   }
   await scan(true);
   if (mode === 'demo') demoPreset();
+  else ensureAutoShow();
 }
 
 // 演示用：?demo=ready 跳过首次提示并勾掉两条，?theme=dark 深色（仅浏览器预览）

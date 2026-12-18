@@ -44,7 +44,7 @@ Everything from one date line to the next is one entry.
 
 ## 🧠 Schedule
 
-Each entry is reviewed on days **1, 2, 4, 7, 15, 30, 60 and 120** after it was written. After all 8 rounds it counts as mastered and stops appearing.
+Notes written today get a first pass tonight (tagged "今天新记"). After that, each entry is reviewed on days **1, 2, 4, 7, 15, 30, 60 and 120** after it was written. After all 8 rounds it counts as mastered and stops appearing. Skipping the same-day pass is fine: it never counts as overdue, and the curve starts the next day as usual.
 
 - On time: follows the fixed curve above exactly.
 - Late: the catch-up counts as one round, and the remaining intervals start from the catch-up day, so procrastinating never skips rounds.
@@ -74,7 +74,7 @@ Then **quit Word completely and reopen it**, and add the add-in once:
 > (older Word builds: Insert → My Add-ins → SHARED FOLDER)
 
 After that, a **复习 → 今日复习** button stays on the Home tab across restarts.
-To open the pane automatically with a document, tick "打开此文档时自动显示侧边栏" in ⚙ settings and save the document once.
+Once you open the pane in a document, the add-in turns on "打开此文档时自动显示侧边栏" for it. Save the document once, and the pane opens by itself from then on. To turn it off, untick it in ⚙ settings and save the document.
 
 Registry "developer" sideloading was tried first, but on Word 2019 it showed up only some of the time, so the installer uses the shared-folder catalog, Microsoft's supported sideloading route for Word on Windows.
 
@@ -82,11 +82,11 @@ Registry "developer" sideloading was tried first, but on Word 2019 it showed up 
 
 - Progress is stored in `data/state.json`, keyed by **document file name**.
 - A daily backup (`data/state.YYYY-MM-DD.bak.json`) is kept, up to 30 copies.
-- The add-in only reads your document. The one exception: turning on "auto-show the pane" stores a setting in it.
+- The add-in only reads your document. The one exception: it stores the "auto-show the pane" setting in it.
 
 ## ❓ FAQ
 
-- **Auto-show is ticked but the pane doesn't open.** The document records where the add-in was registered (`\\COMPUTER\ReviewAddinCatalog`). That record goes stale if:
+- **Auto-show is on but the pane doesn't open.** The document records where the add-in was registered (`\\COMPUTER\ReviewAddinCatalog`). That record goes stale if:
   - the add-in was installed another way first (e.g. registry sideloading) and later via `install.ps1`;
   - the computer was renamed;
   - the document is opened on another computer, which needs the add-in installed too.
