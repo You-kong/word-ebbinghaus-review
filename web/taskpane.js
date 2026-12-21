@@ -561,8 +561,32 @@ function ensureAutoShow() {
     const ds = Office.context.document.settings;
     if (ds.get(AUTO_SHOW) || ds.get(AUTO_SHOW_OFF)) return;
     ds.set(AUTO_SHOW, true);
-    ds.saveAsync(() => toast('以后打开这个文档会自动显示侧边栏（保存一次文档后生效，可在设置里关闭）'));
+    ds.saveAsync(() => toast('以后打开这个文档会自动显示侧边栏（保存一次文档后生效），不需要时关掉侧边栏即可'));
   } catch { /* 文档只读等情况 */ }
+}
+// 用户点 ✕ 关掉侧边栏 = 这个文档以后不再自动弹出；再点「今日复习」打开就重新开启。
+async function dropAutoShow() {
+  const ds = Office.context.document.settings;
+  if (!ds.get(AUTO_SHOW)) return;
+  await Word.run(async (ctx) => {
+    const doc = ctx.document;
+    doc.load('saved');
+    await ctx.sync();
+    const clean = doc.saved;
+    ds.remove(AUTO_SHOW);
+    await new Promise((done) => ds.saveAsync(done));
+    // 文档没有别的改动时顺手存盘，免得关闭时又问要不要保存
+    if (clean) { doc.save(); await ctx.sync(); }
+  });
+}
+// 需要共享运行时（manifest 里的 Runtimes）；不支持的旧版 Word 只能在设置里取消勾选
+async function watchPaneClosed() {
+  try {
+    await Office.addin.onVisibilityModeChanged((m) => {
+      if (m.visibilityMode === Office.VisibilityMode.hidden) dropAutoShow().catch(() => {});
+      else ensureAutoShow();
+    });
+  } catch { /* 不支持 */ }
 }
 
 let toastTimer = null;
@@ -622,7 +646,7 @@ async function start(mode) {
   }
   await scan(true);
   if (mode === 'demo') demoPreset();
-  else ensureAutoShow();
+  else { ensureAutoShow(); watchPaneClosed(); }
 }
 
 // 演示用：?demo=ready 跳过首次提示并勾掉两条，?theme=dark 深色（仅浏览器预览）

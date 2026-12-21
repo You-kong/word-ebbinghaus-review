@@ -74,7 +74,7 @@ Then **quit Word completely and reopen it**, and add the add-in once:
 > (older Word builds: Insert → My Add-ins → SHARED FOLDER)
 
 After that, a **复习 → 今日复习** button stays on the Home tab across restarts.
-Once you open the pane in a document, the add-in turns on "打开此文档时自动显示侧边栏" for it. Save the document once, and the pane opens by itself from then on. To turn it off, untick it in ⚙ settings and save the document.
+Once you open the pane in a document, the add-in turns on "打开此文档时自动显示侧边栏" for it. Save the document once, and the pane opens by itself from then on. To stop it for a document, just close the pane with ✕; clicking 今日复习 turns it back on. If the document has no other changes, the add-in saves it for you, otherwise the change takes effect the next time you save. (Closing the document while the pane is open does not count. Older Word versions cannot detect this: untick the option in ⚙ settings and save the document.)
 
 Registry "developer" sideloading was tried first, but on Word 2019 it showed up only some of the time, so the installer uses the shared-folder catalog, Microsoft's supported sideloading route for Word on Windows.
 
